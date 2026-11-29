@@ -103,9 +103,7 @@ SUBSYSTEMS = [
         "label": "SPRAYER",
         "description": "Amiga sprayer stack",
         "cmd": "ros2 launch leap_launch amiga_sprayer.launch.py",
-        "toggles": [
-            {"id": "camera_check", "label": "CAMERA CHECK", "arg": "camera_check:=true", "off_arg": "camera_check:=false"},
-        ],
+        "toggles": [],
     },
 ]
 

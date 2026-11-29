@@ -300,6 +300,10 @@ class ProcessManager:
         return proc is not None and proc.poll() is None
 
 
+# Log height in lines while the subsystem cards are shown (hidden: fills the window)
+LOG_HEIGHT = 20
+
+
 # ═══════════════════════════════════════════════════════════
 #  MAIN GUI
 # ═══════════════════════════════════════════════════════════
@@ -485,12 +489,22 @@ class RobotLauncherApp:
             lbl_row, text="SUBSYSTEMS",
             font=self.font_label, bg=C["bg"], fg=C["text_dim"]
         ).pack(side="left")
+        # HIDE/SHOW the cards, so the log gets more room
+        self.cards_btn = tk.Button(
+            lbl_row, text="\u25B2 HIDE",
+            font=self.font_btn, bg=C["grey_bg"], fg=C["text"],
+            activebackground=C["grey_bg"], activeforeground=C["text"],
+            relief="flat", bd=0, cursor="hand2", padx=14, pady=6,
+            command=self._toggle_cards,
+        )
+        self.cards_btn.pack(side="right", padx=(8, 0))
         tk.Frame(lbl_row, bg=C["divider"], height=2).pack(
             side="left", fill="x", expand=True, padx=(8, 0), pady=6
         )
 
         grid = tk.Frame(outer, bg=C["bg"])
         grid.pack(fill="x", padx=4, pady=4)
+        self.cards_grid = grid
         grid.columnconfigure(0, weight=1)
         grid.columnconfigure(1, weight=1)
 
@@ -498,6 +512,23 @@ class RobotLauncherApp:
             row, col = divmod(i, 2)
             card = self._build_card(grid, sub)
             card.grid(row=row, column=col, sticky="nsew", padx=5, pady=5)
+
+    def _toggle_cards(self):
+        if self.cards_grid.winfo_ismapped():
+            self.cards_grid.pack_forget()
+            self.cards_btn.config(text="\u25BC SHOW")
+            # Grow the log to fill the window below it
+            self.canvas.yview_moveto(0)
+            self.root.update_idletasks()
+            top = self.log_text.winfo_rooty() - self.canvas.winfo_rooty()
+            free_px = self.canvas.winfo_height() - top - 30
+            lines = free_px // self.font_mono.metrics("linespace")
+            self.log_text.config(height=max(LOG_HEIGHT, lines))
+        else:
+            self.cards_grid.pack(fill="x", padx=4, pady=4)
+            self.cards_btn.config(text="\u25B2 HIDE")
+            self.log_text.config(height=LOG_HEIGHT)
+        self.log_text.see("end")
 
     def _build_card(self, parent, sub):
         sid = sub["id"]
@@ -744,7 +775,7 @@ class RobotLauncherApp:
 
         self.log_text = tk.Text(
             inner,
-            height=20,  # <-- THIS PREVENTS IT FROM TAKING OVER
+            height=LOG_HEIGHT,  # <-- THIS PREVENTS IT FROM TAKING OVER
             font=self.font_mono,
             bg=C["bg2"], fg=C["text"],
             insertbackground=C["text"],

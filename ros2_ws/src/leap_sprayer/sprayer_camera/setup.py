@@ -25,6 +25,7 @@ setup(
     entry_points={
         'console_scripts': [
             'camera_check = sprayer_camera.camera_check:main',
+            'camera_ready = sprayer_camera.camera_ready:main',
         ],
     },
 )

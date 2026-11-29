@@ -80,10 +80,10 @@ def generate_launch_description():
     )
 
     # Nozzle and pump controller. Both serve the 'spraycommand' service (Arduino
-    # commands P1/P0, NSC<n><rate>, NX); the panel's MOCK/ARDUINO switch picks one.
-    #  mock:    checks each command and shows spraying nozzles as spheres on
+    # commands P1/P0, NSC<n><rate>, NX); the panel's SPRAY switch picks one.
+    #  mock (SPRAY: SIMULATED): checks each command and shows spraying nozzles as spheres on
     #           serial_nozzle_markers (spot_nozzleN frames). No hardware.
-    #  arduino: sends the commands to the Arduino over USB. Only opens a port with
+    #  arduino (SPRAY: ARDUINO): sends the commands to the Arduino over USB. Only opens a port with
     #           a known Arduino USB vendor ID (/dev/ttyACM0 on the Jetson is the GPS).
     #           On a clean stop it sends NX + P0.
     nozzle_controller_arg = DeclareLaunchArgument(
@@ -119,8 +119,20 @@ def generate_launch_description():
             ]
         return []
 
+    # Say in the panel log which mode SPRAYER is in
+    mode_simulated = LogInfo(
+        msg='SPRAY: SIMULATED - no hardware; nozzle commands only show as spheres in Foxglove',
+        condition=LaunchConfigurationEquals('nozzle_controller', 'mock')
+    )
+    mode_arduino = LogInfo(
+        msg='SPRAY: ARDUINO - nozzle commands go to the real valves and pump',
+        condition=LaunchConfigurationEquals('nozzle_controller', 'arduino')
+    )
+
     # Everything that waits for the camera check
     after_camera = [
+        mode_simulated,
+        mode_arduino,
         sprayer_health_node,
         sprayer_state_publisher,
         mock_nozzle_controller,

@@ -113,12 +113,14 @@ SUBSYSTEMS = [
         "cmd": "ros2 launch leap_launch amiga_sprayer.launch.py",
         "toggles": [
             {
+                # Off: simulated nozzles (no hardware, shown in Foxglove).
+                # On: commands go to the Arduino (real valves and pump).
                 "id": "nozzles",
-                "label": "NOZZLES",
+                "label": "SPRAY",
                 "arg": "nozzle_controller:=arduino",
                 "off_arg": "nozzle_controller:=mock",
-                "off_label": "MOCK",
-                "on_label": "ARDUINO",
+                "off_label": "SPRAY: SIMULATED",
+                "on_label": "SPRAY: ARDUINO",
             },
         ],
     },

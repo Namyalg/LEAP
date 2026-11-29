@@ -46,6 +46,7 @@ SUBSYSTEMS = [
     },
     {
         "id": "foxglove",
+        "needs": ["zenoh"],
         "label": "FOXGLOVE",
         "description": "Foxglove visualization bridge",
         "cmd": "ros2 run foxglove_bridge foxglove_bridge --ros-args -p asset_uri_allowlist:=\"['package://.*']\"",
@@ -53,6 +54,7 @@ SUBSYSTEMS = [
     },
     {
         "id": "control",
+        "needs": ["zenoh"],
         "label": "CONTROL",
         "description": "Amiga control stack",
         "cmd": "ros2 launch leap_launch amiga_control.launch.py",
@@ -60,6 +62,7 @@ SUBSYSTEMS = [
     },
     {
         "id": "record",
+        "needs": ["zenoh"],
         "label": "RECORD",
         "description": "Amiga rosbag recording stack",
         "cmd": "ros2 launch leap_launch amiga_record.launch.py",
@@ -67,6 +70,7 @@ SUBSYSTEMS = [
     },
     {
         "id": "sensors",
+        "needs": ["zenoh"],
         "label": "SENSORS",
         "description": "Amiga sensor stack",
         "cmd": "ros2 launch leap_launch amiga_sensors.launch.py",
@@ -77,6 +81,8 @@ SUBSYSTEMS = [
     },
     {
         "id": "localization",
+        "needs": ["sensors"],
+        "uses": ["control"],
         "label": "LOCALIZATION",
         "description": "Amiga localization stack",
         "cmd": "ros2 launch leap_launch amiga_localization.launch.py",
@@ -93,6 +99,7 @@ SUBSYSTEMS = [
     },
     {
         "id": "navigation",
+        "needs": ["localization", "control", "sensors"],
         "label": "NAVIGATION",
         "description": "Amiga navigation stack",
         "cmd": "ros2 launch leap_launch amiga_navigation.launch.py",
@@ -100,12 +107,46 @@ SUBSYSTEMS = [
     },
     {
         "id": "sprayer",
+        "needs": ["zenoh"],
         "label": "SPRAYER",
         "description": "Amiga sprayer stack",
         "cmd": "ros2 launch leap_launch amiga_sprayer.launch.py",
         "toggles": [],
     },
 ]
+
+# Dependencies between subsystems (checked against the launch files and configs):
+#   "needs": must be ON for this subsystem to work. Turning this ON turns them ON,
+#            and they can't be turned OFF while this is ON.
+#   "uses":  optional input, shown on the card only.
+SUB_BY_ID = {s["id"]: s for s in SUBSYSTEMS}
+
+
+def all_needs(sid):
+    """Everything sid needs, directly or through other subsystems."""
+    out = []
+    for n in SUB_BY_ID[sid].get("needs", []):
+        for m in all_needs(n) + [n]:
+            if m not in out:
+                out.append(m)
+    return out
+
+
+def sub_level(sid):
+    """Row on the panel: 0 = needs nothing, else one below its deepest need."""
+    needs = SUB_BY_ID[sid].get("needs", [])
+    return 0 if not needs else 1 + max(sub_level(n) for n in needs)
+
+
+def subs_by_level():
+    levels = {}
+    for s in SUBSYSTEMS:
+        levels.setdefault(sub_level(s["id"]), []).append(s)
+    return [levels[k] for k in sorted(levels)]
+
+
+CARDS_PER_ROW = 3
+LEVEL_DELAY = 3.0  # seconds between starting one row and the next
 
 # ═══════════════════════════════════════════════════════════
 #  COLORS — high contrast / sunlight readable
@@ -500,16 +541,25 @@ class RobotLauncherApp:
             side="left", fill="x", expand=True, padx=(8, 0), pady=6
         )
 
-        grid = tk.Frame(outer, bg=C["bg"])
-        grid.pack(fill="x", padx=4, pady=4)
-        self.cards_grid = grid
-        grid.columnconfigure(0, weight=1)
-        grid.columnconfigure(1, weight=1)
-
-        for i, sub in enumerate(SUBSYSTEMS):
-            row, col = divmod(i, 2)
-            card = self._build_card(grid, sub)
-            card.grid(row=row, column=col, sticky="nsew", padx=5, pady=5)
+        # One block of cards per dependency level, top to bottom, with an arrow
+        # between levels: everything in a row needs something in the rows above.
+        self.cards_grid = tk.Frame(outer, bg=C["bg"])
+        self.cards_grid.pack(fill="x", padx=4, pady=4)
+        for li, level in enumerate(subs_by_level()):
+            if li > 0:
+                tk.Label(
+                    self.cards_grid, text="\u25BC", font=self.font_small,
+                    bg=C["bg"], fg=C["divider"],
+                ).pack(fill="x")
+            grid = tk.Frame(self.cards_grid, bg=C["bg"])
+            grid.pack(fill="x")
+            cols = min(CARDS_PER_ROW, len(level))
+            for c in range(cols):
+                grid.columnconfigure(c, weight=1, uniform=f"level{li}")
+            for i, sub in enumerate(level):
+                row, col = divmod(i, cols)
+                card = self._build_card(grid, sub)
+                card.grid(row=row, column=col, sticky="nsew", padx=5, pady=4)
 
     def _toggle_cards(self):
         if self.cards_grid.winfo_ismapped():
@@ -569,6 +619,20 @@ class RobotLauncherApp:
         )
         pill.pack(side="right")
         sub["_pill"] = pill
+
+        # What this subsystem depends on
+        needs = [SUB_BY_ID[n]["label"] for n in sub.get("needs", [])]
+        uses = [SUB_BY_ID[n]["label"] for n in sub.get("uses", [])]
+        if needs:
+            tk.Label(
+                card, text="needs: " + ", ".join(needs), font=self.font_small,
+                bg=C["panel"], fg=C["text_dim"], anchor="w",
+            ).pack(fill="x", pady=(8, 0))
+        if uses:
+            tk.Label(
+                card, text="uses:  " + ", ".join(uses) + " (optional)", font=self.font_small,
+                bg=C["panel"], fg=C["text_dim"], anchor="w",
+            ).pack(fill="x")
 
         # Separator (Description removed, adjusted padding to compensate)
         tk.Frame(card, bg=C["border"], height=1).pack(fill="x", pady=(12, 6))
@@ -638,8 +702,28 @@ class RobotLauncherApp:
         refresh()
 
     def _toggle_subsystem(self, sub):
-        self.enabled[sub["id"]].set(not self.enabled[sub["id"]].get())
-        self._refresh_card(sub)
+        sid = sub["id"]
+        if not self.enabled[sid].get():
+            # ON: also turn on everything it needs
+            added = [n for n in all_needs(sid) if not self.enabled[n].get()]
+            for n in added:
+                self.enabled[n].set(True)
+            self.enabled[sid].set(True)
+            if added:
+                names = ", ".join(SUB_BY_ID[n]["label"] for n in added)
+                self._log(f"{sub['label']} needs {names}: turned on too", "info")
+        else:
+            # OFF: not while something that is ON needs it
+            blockers = [s["label"] for s in SUBSYSTEMS
+                        if self.enabled[s["id"]].get() and sid in all_needs(s["id"])]
+            if blockers:
+                names = ", ".join(blockers)
+                verb = "needs" if len(blockers) == 1 else "need"
+                self._log(f"{names} {verb} {sub['label']}: turn {names} off first", "warn")
+                return
+            self.enabled[sid].set(False)
+        for s in SUBSYSTEMS:
+            self._refresh_card(s)
 
     def _refresh_card(self, sub):
         sid     = sub["id"]
@@ -838,32 +922,47 @@ class RobotLauncherApp:
         self._log("LAUNCH SEQUENCE INITIATED", "system")
         self._log("=" * 52, "system")
 
-        for sub in SUBSYSTEMS:
-            sid = sub["id"]
-            if not self.enabled[sid].get():
-                continue
-            cmd = self._build_cmd(sub)
-            self._log(f"STARTING {sub['label']}: {cmd}", "start")
+        # Start one dependency row at a time, so what a row needs is already up.
+        # Runs in a thread so the window stays responsive during the waits.
+        levels = [[s for s in level if self.enabled[s["id"]].get()] for level in subs_by_level()]
+        levels = [level for level in levels if level]
 
-            if sid == "sensors" and RCLPY_AVAILABLE:
+        self._launch_run = run = object()  # a newer launch or STOP ALL replaces it
+
+        def _sequence():
+            for li, level in enumerate(levels):
+                if li > 0:
+                    time.sleep(LEVEL_DELAY)
+                for sub in level:
+                    if self._launch_run is not run:
+                        return  # STOP ALL pressed while rows were still starting
+                    self._start_subsystem(sub)
+                    time.sleep(0.3)
+        threading.Thread(target=_sequence, daemon=True).start()
+
+    def _start_subsystem(self, sub):
+        sid = sub["id"]
+        cmd = self._build_cmd(sub)
+        self._log(f"STARTING {sub['label']}: {cmd}", "start")
+
+        if sid == "sensors" and RCLPY_AVAILABLE:
+            def _gps():
                 if not self.gps_worker:
                     self.gps_worker = GPSWorker(self._update_gps_status, self._log)
                 self.gps_worker.start()
                 self.gps_last_msg_time = time.time()
                 self._gps_watchdog()
+            self.root.after(0, _gps)
 
-            def _do(s=sub, c=cmd):
-                ok = self.pm.launch(s["id"], c, self._log)
-                if ok:
-                    self._refresh_card(s)
-                    self.root.after(0, self._update_control_buttons)
-            threading.Thread(target=_do, daemon=True).start()
-            time.sleep(0.3)
+        if self.pm.launch(sid, cmd, self._log):
+            self.root.after(0, self._refresh_card, sub)
+            self.root.after(0, self._update_control_buttons)
 
     def _stop_all(self):
         self._log("=" * 52, "stop")
         self._log("STOP ALL INITIATED", "stop")
         self._log("=" * 52, "stop")
+        self._launch_run = None  # cancel a launch sequence still in progress
         if self.gps_worker:
             self.gps_worker.stop()
             self.gps_worker = None
@@ -871,8 +970,13 @@ class RobotLauncherApp:
             self.gps_label.config(text="  OFFLINE  ", bg=C["grey_bg"], fg=C["grey_text"])
 
         def _do():
-            self.pm.kill_all(self._log)
-            time.sleep(1)
+            # Stop in reverse dependency order: bottom row first, ZENOH last
+            for level in reversed(subs_by_level()):
+                running = [sub for sub in level if self.pm.is_running(sub["id"])]
+                for sub in running:
+                    self.pm.kill(sub["id"], self._log)
+                if running:
+                    time.sleep(1)
             for sub in SUBSYSTEMS:
                 self.root.after(0, self._refresh_card, sub)
             self.root.after(1100, self._update_control_buttons)

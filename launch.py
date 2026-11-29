@@ -111,7 +111,16 @@ SUBSYSTEMS = [
         "label": "SPRAYER",
         "description": "Amiga sprayer stack",
         "cmd": "ros2 launch leap_launch amiga_sprayer.launch.py",
-        "toggles": [],
+        "toggles": [
+            {
+                "id": "nozzles",
+                "label": "NOZZLES",
+                "arg": "nozzle_controller:=arduino",
+                "off_arg": "nozzle_controller:=mock",
+                "off_label": "MOCK",
+                "on_label": "ARDUINO",
+            },
+        ],
     },
 ]
 

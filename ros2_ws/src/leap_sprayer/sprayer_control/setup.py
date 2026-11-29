@@ -25,6 +25,7 @@ setup(
     entry_points={
         'console_scripts': [
             'debug_serial_controller = sprayer_control.debug_serial_controller:main',
+            'serial_controller = sprayer_control.serial_controller:main',
         ],
     },
 )

@@ -2,10 +2,11 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import EmitEvent, LogInfo, RegisterEventHandler
+from launch.actions import DeclareLaunchArgument, EmitEvent, LogInfo, RegisterEventHandler
 from launch.event_handlers import OnProcessExit
 from launch.events import Shutdown
-from launch.substitutions import Command, FindExecutable
+from launch.conditions import LaunchConfigurationEquals
+from launch.substitutions import Command, FindExecutable, LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
@@ -78,21 +79,55 @@ def generate_launch_description():
         output='screen'
     )
 
-    # Nozzle and pump controller, no hardware yet: serves the 'spraycommand'
-    # service (Arduino commands P1/P0, NSC<n><rate>, NX), checks each command, and
-    # shows spraying nozzles as spheres on serial_nozzle_markers (spot_nozzleN frames).
-    nozzle_controller = Node(
+    # Nozzle and pump controller. Both serve the 'spraycommand' service (Arduino
+    # commands P1/P0, NSC<n><rate>, NX); the panel's MOCK/ARDUINO switch picks one.
+    #  mock:    checks each command and shows spraying nozzles as spheres on
+    #           serial_nozzle_markers (spot_nozzleN frames). No hardware.
+    #  arduino: sends the commands to the Arduino over USB. Only opens a port with
+    #           a known Arduino USB vendor ID (/dev/ttyACM0 on the Jetson is the GPS).
+    #           On a clean stop it sends NX + P0.
+    nozzle_controller_arg = DeclareLaunchArgument(
+        'nozzle_controller', default_value='mock', choices=['mock', 'arduino'],
+        description='mock (no hardware) or arduino'
+    )
+    arduino_port_arg = DeclareLaunchArgument(
+        'arduino_port', default_value='',
+        description='Arduino serial port, e.g. /dev/serial/by-id/...; empty = the one Arduino plugged in'
+    )
+    mock_nozzle_controller = Node(
         package='sprayer_control',
         executable='debug_serial_controller',
         name='debug_serial_controller',
-        output='screen'
+        output='screen',
+        condition=LaunchConfigurationEquals('nozzle_controller', 'mock')
     )
+    arduino_nozzle_controller = Node(
+        package='sprayer_control',
+        executable='serial_controller',
+        name='serial_controller',
+        output='screen',
+        parameters=[{'port': LaunchConfiguration('arduino_port')}],
+        condition=LaunchConfigurationEquals('nozzle_controller', 'arduino')
+    )
+
+    # serial_controller exits with code 1 when it finds no Arduino: stop SPRAYER
+    def on_arduino_exit(event, context):
+        if event.returncode == 1:
+            return [
+                LogInfo(msg='[ERROR] SPRAYER stopped: no Arduino (see serial_controller above)'),
+                EmitEvent(event=Shutdown(reason='no Arduino')),
+            ]
+        return []
 
     # Everything that waits for the camera check
     after_camera = [
         sprayer_health_node,
         sprayer_state_publisher,
-        nozzle_controller,
+        mock_nozzle_controller,
+        arduino_nozzle_controller,
+        RegisterEventHandler(OnProcessExit(
+            target_action=arduino_nozzle_controller, on_exit=on_arduino_exit
+        )),
     ]
 
     def on_camera_ready_exit(event, context):
@@ -104,6 +139,8 @@ def generate_launch_description():
         ]
 
     ld = LaunchDescription()
+    ld.add_action(nozzle_controller_arg)
+    ld.add_action(arduino_port_arg)
     ld.add_action(realsense_camera)
     ld.add_action(camera_ready_node)
     ld.add_action(RegisterEventHandler(OnProcessExit(

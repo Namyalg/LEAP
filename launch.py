@@ -273,7 +273,8 @@ class ProcessManager:
     def _stream(self, sid, proc, log_fn):
         try:
             for line in proc.stdout:
-                log_fn(f"[{sid}] {line.rstrip()}", "proc")
+                tag = "error" if "[ERROR]" in line else "proc"
+                log_fn(f"[{sid}] {line.rstrip()}", tag)
         except Exception:
             pass
         rc = proc.wait()

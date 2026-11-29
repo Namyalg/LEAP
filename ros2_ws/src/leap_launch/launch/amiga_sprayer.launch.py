@@ -2,18 +2,21 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, EmitEvent, LogInfo, RegisterEventHandler
 from launch.conditions import IfCondition
+from launch.event_handlers import OnProcessExit
+from launch.events import Shutdown
 from launch.substitutions import Command, FindExecutable, LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
 def generate_launch_description():
+    # Start-up order: the D435 driver and camera_ready start first. Only when
+    # camera_ready has seen good frames (exit code 0) does the rest of the sprayer
+    # start; otherwise SPRAYER logs an error and shuts down.
+    #
     # Feature flags, one per optional sprayer part (panel toggles on the SPRAYER card).
-    # sprayer_health and the sprayer frames always run with SPRAYER.
-    declare_camera = DeclareLaunchArgument(
-        'camera', default_value='false', description='Start the RealSense D435 driver'
-    )
+    # sprayer_health, the sprayer frames and the camera always run with SPRAYER.
     declare_camera_check = DeclareLaunchArgument(
         'camera_check', default_value='false', description='Start the camera_check debug node'
     )
@@ -68,8 +71,15 @@ def generate_launch_description():
             ('/camera/D435/color/image_raw', '/camera/color/image'),
             ('/camera/D435/aligned_depth_to_color/image_raw', '/camera/depth/image'),
             ('/camera/D435/aligned_depth_to_color/camera_info', '/camera/cam_info'),
-        ],
-        condition=IfCondition(LaunchConfiguration('camera'))
+        ]
+    )
+
+    # Exits 0 once the camera delivers frames, 1 if not within 15 s
+    camera_ready_node = Node(
+        package='sprayer_camera',
+        executable='camera_ready',
+        name='camera_ready',
+        output='screen'
     )
 
     # Prints camera rates, centre depth and lens numbers every 2 s (debug only)
@@ -81,12 +91,27 @@ def generate_launch_description():
         condition=IfCondition(LaunchConfiguration('camera_check'))
     )
 
+    # Everything that waits for the camera check
+    after_camera = [
+        sprayer_health_node,
+        sprayer_state_publisher,
+        camera_check_node,
+    ]
+
+    def on_camera_ready_exit(event, context):
+        if event.returncode == 0:
+            return after_camera
+        return [
+            LogInfo(msg='[ERROR] SPRAYER stopped: camera check failed (see camera_ready above)'),
+            EmitEvent(event=Shutdown(reason='camera check failed')),
+        ]
+
     ld = LaunchDescription()
-    ld.add_action(declare_camera)
     ld.add_action(declare_camera_check)
-    ld.add_action(sprayer_health_node)
-    ld.add_action(sprayer_state_publisher)
     ld.add_action(realsense_camera)
-    ld.add_action(camera_check_node)
+    ld.add_action(camera_ready_node)
+    ld.add_action(RegisterEventHandler(OnProcessExit(
+        target_action=camera_ready_node, on_exit=on_camera_ready_exit
+    )))
 
     return ld

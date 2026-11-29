@@ -78,10 +78,21 @@ def generate_launch_description():
         output='screen'
     )
 
+    # Nozzle and pump controller, no hardware yet: serves the 'spraycommand'
+    # service (Arduino commands P1/P0, NSC<n><rate>, NX), checks each command, and
+    # shows spraying nozzles as spheres on serial_nozzle_markers (spot_nozzleN frames).
+    nozzle_controller = Node(
+        package='sprayer_control',
+        executable='debug_serial_controller',
+        name='debug_serial_controller',
+        output='screen'
+    )
+
     # Everything that waits for the camera check
     after_camera = [
         sprayer_health_node,
         sprayer_state_publisher,
+        nozzle_controller,
     ]
 
     def on_camera_ready_exit(event, context):

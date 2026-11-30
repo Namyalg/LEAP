@@ -8,6 +8,9 @@ From LEAP_sprayer spray_serialctrl/serialcontroller.py. Changes for LEAP:
   Replaces the ARDUINO_PORT environment variable, which was used unchecked.
 - validate_cmd comes from protocol.py (no typing.assert_never, Python 3.10).
 - Clean shutdown (Ctrl-C, or SIGTERM from the panel) sends NX then P0.
+- Every NX is preceded by NSC000..NSC300. Firmware bug (main_live_pwm.cpp): NX zeroes a
+  nozzle's open time but leaves it marked active, so its PWM keeps pulsing the valve.
+  A 0% command marks it inactive. Remove once the firmware is fixed and reflashed.
 """
 import os
 import sys
@@ -35,6 +38,9 @@ ARDUINO_VIDS = {
     0x2A03,  # alternative Nano
     0x067B,  # Prolific (Nano clone)
 }
+
+# Sent before every NX: the firmware's NX does not stop a pulsing nozzle, a 0% command does.
+NOZZLES_OFF = [f'NSC{n}00\n' for n in range(4)]
 
 
 def find_arduino_port(requested: str, require_usb_arduino: bool = True) -> str:
@@ -128,6 +134,9 @@ class SpraySerialController(Node):
         did_succeed: bool
 
         if is_valid:
+            if request.command.strip() == 'NX':
+                for off in NOZZLES_OFF:
+                    self.send_serialcmd(off)
             cmd_response = self.send_serialcmd(request.command)
 
             if cmd_response is None or len(cmd_response) < 4 or cmd_response[:4] == 'ERRO':
@@ -146,6 +155,8 @@ class SpraySerialController(Node):
 
     def destroy_node(self):
         if hasattr(self, 'ser') and self.ser.is_open:
+            for off in NOZZLES_OFF:
+                self.ser.write(off.encode('utf-8'))
             self.ser.write(b'NX\n')
             self.ser.write(b'P0\n')
             self.ser.flush()

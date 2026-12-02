@@ -26,6 +26,9 @@ setup(
         'console_scripts': [
             'debug_serial_controller = sprayer_control.debug_serial_controller:main',
             'serial_controller = sprayer_control.serial_controller:main',
+            'tf_dispatcher = sprayer_control.tf_dispatcher:main',
+            'fake_weeds = sprayer_control.fake_weeds:main',
+            'fake_odom = sprayer_control.fake_odom:main',
         ],
     },
 )

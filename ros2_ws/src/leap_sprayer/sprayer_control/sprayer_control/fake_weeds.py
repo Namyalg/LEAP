@@ -1,3 +1,9 @@
+"""Test helper: fake weeds on the ground ahead of the sprayer, published as /detections3D.
+
+From LEAP_sprayer tracking/test_emitter.py, unchanged. Stands in for camera + detector +
+tracker: about once a second up to 2 weeds appear 0.5 m ahead of sprayer_base, 1 m wide,
+fixed in odom, so they pass under the boom as fake_odom moves the sprayer forward.
+"""
 import typing
 
 from geometry_msgs.msg import Point, Pose, Quaternion, Vector3
@@ -35,11 +41,11 @@ WEED_SPAWN_COUNT = 3
 #         z=height,
 #     )
 # )
-AlignedBoundingBox: typing.TypeAlias = np.ndarray[float, np.dtype[np.float64]]
+AlignedBoundingBox: typing.TypeAlias = np.ndarray  # was np.ndarray[..., np.dtype[...]]: needs numpy >= 1.22, Jammy has 1.21
 
 # a collection of aligned bounding boxes,
 # represented as [[center1_x, center1_y, center1_z, length1, width1, height1], ...]
-AlignedBoundingBoxArray: typing.TypeAlias = np.ndarray[tuple[float, float], np.dtype[np.float64]]
+AlignedBoundingBoxArray: typing.TypeAlias = np.ndarray  # was np.ndarray[..., np.dtype[...]]: needs numpy >= 1.22, Jammy has 1.21
 
 
 def np_to_bbox_list(bboxes: AlignedBoundingBoxArray) -> list[BoundingBox3D]:

@@ -1,3 +1,10 @@
+"""Test helper: pretends the sprayer drives forward at a constant speed (odom -> sprayer_base).
+
+From LEAP_sprayer tracking/constant_velocity_odom.py. Change for LEAP: the height comes from
+the ROS parameter 'sprayer_base_height' (was env GROUND_Z_HEIGHT). The nozzles sit 3 mm above
+sprayer_base (URDF), so 0.276 puts them at 11 in (0.28 m), measured on the robot 2026-12-01.
+Bench test only: nothing moves. Remove when the real odometry drives the sprayer frames.
+"""
 from geometry_msgs.msg import TransformStamped
 import numpy as np
 import rclpy
@@ -6,9 +13,8 @@ from tf2_ros import TransformBroadcaster
 
 # speed (m/s) and direction that this moves in
 CONSTANT_VELO = '0.25,+X'
-# height above the ground (odom frame) that the sprayer_base frame should be
-# overriden by GROUND_Z_HEIGHT environment variable if passed
-GROUND_Z_HEIGHT = 0.30
+# height of sprayer_base above the ground (odom frame), in m; parameter sprayer_base_height
+GROUND_Z_HEIGHT = 0.276
 
 
 class ConstantVelocityOdom(Node):
@@ -45,7 +51,10 @@ class ConstantVelocityOdom(Node):
             np.float64
         ) * self.speed
 
-        self.ground_height = ground_height
+        self.ground_height = float(self.declare_parameter('sprayer_base_height', ground_height).value)
+        self.get_logger().info(
+            f'Fake motion: {self.speed} m/s {direction_arg}, sprayer_base {self.ground_height} m above ground'
+        )
 
         self.timer = self.create_timer(1.0 / 30, self.timer_callback)
 
@@ -78,13 +87,7 @@ def main(args=None):
 
     vector = os.environ.get('CONSTANT_VELO', CONSTANT_VELO)
     try:
-        ground_height = os.environ.get('GROUND_Z_HEIGHT')
-        ground_height = float(ground_height) if ground_height is not None else GROUND_Z_HEIGHT
-    except (TypeError, ValueError):
-        ground_height = GROUND_Z_HEIGHT
-
-    try:
-        node = ConstantVelocityOdom(vector, ground_height)
+        node = ConstantVelocityOdom(vector, GROUND_Z_HEIGHT)
         rclpy.spin(node)
     except KeyboardInterrupt:
         pass

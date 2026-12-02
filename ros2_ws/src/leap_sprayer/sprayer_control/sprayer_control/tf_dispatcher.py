@@ -1,4 +1,6 @@
 """
+From LEAP_sprayer spray_serialctrl/tf_dispatcher.py, unchanged.
+
 Ingests bounding boxes and determines which nozzles to fire to target those
 Fetches nozzle locations from the transform tree, and approximates spray
 footprint as a rectangle with a fixed depth and a width given by nozzle angle
@@ -169,11 +171,11 @@ def boxes_overlap(a: BoundingBox3D, b: BoundingBox3D, buffer: float = 0.0) -> bo
 #         z=height,
 #     )
 # )
-AlignedBoundingBox: typing.TypeAlias = np.ndarray[float, np.dtype[np.float64]]
+AlignedBoundingBox: typing.TypeAlias = np.ndarray  # was np.ndarray[..., np.dtype[...]]: needs numpy >= 1.22, Jammy has 1.21
 
 # a collection of aligned bounding boxes,
 # represented as [[center1_x, center1_y, center1_z, length1, width1, height1], ...]
-AlignedBoundingBoxArray: typing.TypeAlias = np.ndarray[tuple[float, float], np.dtype[np.float64]]
+AlignedBoundingBoxArray: typing.TypeAlias = np.ndarray  # was np.ndarray[..., np.dtype[...]]: needs numpy >= 1.22, Jammy has 1.21
 
 
 def np_to_bbox_list(bboxes: AlignedBoundingBoxArray) -> list[BoundingBox3D]:

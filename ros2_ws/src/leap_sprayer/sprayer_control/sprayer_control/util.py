@@ -1,3 +1,5 @@
+"""Spray-rate maths for the dispatcher. From LEAP_sprayer spray_serialctrl/util.py, unchanged."""
+
 from typing import cast, overload
 
 import numpy as np
@@ -85,7 +87,7 @@ assert 0 < TARGET_GPA_RANGE[0] <= TARGET_GPA_RANGE[1]
 # cutting the actual output of the sprayer
 PWM_PERIOD_MS = 50
 
-NDArray64 = np.ndarray[float, np.dtype[np.float64]]
+NDArray64 = np.ndarray  # was np.ndarray[..., np.dtype[...]]: needs numpy >= 1.22, Jammy has 1.21
 ScalarOrArray = float | NDArray64
 
 

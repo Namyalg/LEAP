@@ -122,6 +122,8 @@ SUBSYSTEMS = [
                 "off_label": "SPRAY: SIMULATED",
                 "on_label": "SPRAY: ARDUINO",
             },
+            # Green-weed detector + projection, shown in Foxglove; not connected to the nozzles yet.
+            {"id": "detect", "label": "DETECT", "arg": "detect:=true", "off_arg": "detect:=false"},
         ],
     },
 ]

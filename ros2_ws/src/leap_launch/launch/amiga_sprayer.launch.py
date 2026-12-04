@@ -5,7 +5,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, EmitEvent, LogInfo, RegisterEventHandler
 from launch.event_handlers import OnProcessExit
 from launch.events import Shutdown
-from launch.conditions import LaunchConfigurationEquals
+from launch.conditions import IfCondition, LaunchConfigurationEquals
 from launch.substitutions import Command, FindExecutable, LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
@@ -110,6 +110,29 @@ def generate_launch_description():
         condition=LaunchConfigurationEquals('nozzle_controller', 'arduino')
     )
 
+    # Weed detection (panel toggle DETECT, off by default). Not connected to the nozzles yet:
+    #  owl_segmenter: green pixels in /camera/color/image -> /detections2D (image boxes)
+    #  basic_projection: + depth -> /detections3D_raw (3D boxes, D435_color_optical_frame)
+    #  visualizers: Foxglove can't draw vision_msgs, so these redraw them as
+    #  /detections2D_vis (image overlay) and /detections3D_raw_vis (3D boxes)
+    detect_arg = DeclareLaunchArgument(
+        'detect', default_value='false', choices=['true', 'false'],
+        description='Run the green-weed detector and projection (no spraying)'
+    )
+    detect_on = IfCondition(LaunchConfiguration('detect'))
+    detect_nodes = [
+        Node(package='sprayer_detect', executable='owl_segmenter', name='owl_segmenter',
+             output='screen', condition=detect_on),
+        Node(package='sprayer_projection', executable='basic_projection',
+             name='basic_projection', output='screen', condition=detect_on),
+        Node(package='sprayer_viz', executable='detections2D_visualizer',
+             name='detections2D_visualizer', output='screen', condition=detect_on),
+        Node(package='sprayer_viz', executable='detections3D_visualizer',
+             name='detections3D_raw_visualizer', output='screen', condition=detect_on,
+             remappings=[('/detections3D', '/detections3D_raw'),
+                         ('/detections3D_vis', '/detections3D_raw_vis')]),
+    ]
+
     # serial_controller exits with code 1 when it finds no Arduino: stop SPRAYER
     def on_arduino_exit(event, context):
         if event.returncode == 1:
@@ -140,6 +163,7 @@ def generate_launch_description():
         RegisterEventHandler(OnProcessExit(
             target_action=arduino_nozzle_controller, on_exit=on_arduino_exit
         )),
+        *detect_nodes,
     ]
 
     def on_camera_ready_exit(event, context):
@@ -153,6 +177,7 @@ def generate_launch_description():
     ld = LaunchDescription()
     ld.add_action(nozzle_controller_arg)
     ld.add_action(arduino_port_arg)
+    ld.add_action(detect_arg)
     ld.add_action(realsense_camera)
     ld.add_action(camera_ready_node)
     ld.add_action(RegisterEventHandler(OnProcessExit(

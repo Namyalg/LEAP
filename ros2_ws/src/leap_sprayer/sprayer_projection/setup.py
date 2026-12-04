@@ -1,6 +1,6 @@
 from setuptools import find_packages, setup
 
-package_name = 'detect'
+package_name = 'sprayer_projection'
 
 setup(
     name=package_name,
@@ -14,11 +14,9 @@ setup(
     zip_safe=True,
     maintainer='Evan',
     maintainer_email='evanfost@andrew.cmu.edu',
-    description='TODO: Package description',
+    description='Handles projecting detection boxes into 3D space based on depth information',
     license='TODO: License declaration',
     entry_points={
-        'console_scripts': [
-            'owl_segmenter = detect.owl_segmenter:main',
-        ],
+        'console_scripts': ['basic_projection = sprayer_projection.basic_projection:main'],
     },
 )

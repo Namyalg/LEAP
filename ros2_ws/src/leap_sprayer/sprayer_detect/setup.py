@@ -1,6 +1,6 @@
 from setuptools import find_packages, setup
 
-package_name = 'foxglove_compat'
+package_name = 'sprayer_detect'
 
 setup(
     name=package_name,
@@ -18,8 +18,7 @@ setup(
     license='TODO: License declaration',
     entry_points={
         'console_scripts': [
-            'detections2D_visualizer = foxglove_compat.detections2D_visualizer:main',
-            'detections3D_visualizer = foxglove_compat.detections3D_visualizer:main',
+            'owl_segmenter = sprayer_detect.owl_segmenter:main',
         ],
     },
 )

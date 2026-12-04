@@ -1,6 +1,6 @@
 from setuptools import find_packages, setup
 
-package_name = 'projection'
+package_name = 'sprayer_viz'
 
 setup(
     name=package_name,
@@ -14,9 +14,12 @@ setup(
     zip_safe=True,
     maintainer='Evan',
     maintainer_email='evanfost@andrew.cmu.edu',
-    description='Handles projecting detection boxes into 3D space based on depth information',
+    description='TODO: Package description',
     license='TODO: License declaration',
     entry_points={
-        'console_scripts': ['basic_projection = projection.basic_projection:main'],
+        'console_scripts': [
+            'detections2D_visualizer = sprayer_viz.detections2D_visualizer:main',
+            'detections3D_visualizer = sprayer_viz.detections3D_visualizer:main',
+        ],
     },
 )

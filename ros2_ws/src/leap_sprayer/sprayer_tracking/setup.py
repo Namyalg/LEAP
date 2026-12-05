@@ -1,6 +1,6 @@
 from setuptools import find_packages, setup
 
-package_name = 'tracking'
+package_name = 'sprayer_tracking'
 
 setup(
     name=package_name,
@@ -14,14 +14,12 @@ setup(
     zip_safe=True,
     maintainer='Evan',
     maintainer_email='evanfost@andrew.cmu.edu',
-    description='TODO: Package description',
+    description='Tracks detected bounding boxes over time',
     license='TODO: License declaration',
     entry_points={
         'console_scripts': [
-            'test_emitter = tracking.test_emitter:main',
-            'extrapolate_tracker = tracking.extrapolate_tracker:main',
-            'deduplicate_tracker = tracking.deduplicate_tracker:main',
-            'constant_velocity_odom = tracking.constant_velocity_odom:main',
+            'extrapolate_tracker = sprayer_tracking.extrapolate_tracker:main',
+            'deduplicate_tracker = sprayer_tracking.deduplicate_tracker:main',
         ],
     },
 )

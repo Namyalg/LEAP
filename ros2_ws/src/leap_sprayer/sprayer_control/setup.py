@@ -29,6 +29,7 @@ setup(
             'tf_dispatcher = sprayer_control.tf_dispatcher:main',
             'fake_weeds = sprayer_control.fake_weeds:main',
             'fake_odom = sprayer_control.fake_odom:main',
+            'snapshot_detections = sprayer_control.snapshot_detections:main',
         ],
     },
 )
